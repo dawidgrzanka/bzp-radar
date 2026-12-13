@@ -12,6 +12,7 @@ create table if not exists public.tenders (
   match_reason text not null,
   buyer_name text,
   buyer_city text,
+  investment_city text,
   province_code text,
   zone text not null check (zone in ('P1', 'P2')),
   score integer not null default 0,
@@ -23,6 +24,8 @@ create table if not exists public.tenders (
   published_at timestamptz not null,
   created_at timestamptz not null default now()
 );
+
+alter table public.tenders add column if not exists investment_city text;
 
 create index if not exists idx_tenders_published on public.tenders (published_at desc);
 create index if not exists idx_tenders_zone_type on public.tenders (zone, notice_type);

@@ -89,6 +89,7 @@ async function runSync(hoursBack = 48) {
               match_reason: evaluated.matchReason,
               buyer_name: raw.organizationName ?? null,
               buyer_city: raw.organizationCity ?? null,
+              investment_city: evaluated.investmentCity ?? null,
               province_code: raw.organizationProvince ?? null,
               zone: evaluated.zone,
               score: evaluated.score,
@@ -109,6 +110,8 @@ async function runSync(hoursBack = 48) {
 
           matchedCount++;
 
+          const invCityLabel = evaluated.investmentCity || raw.organizationCity || "-";
+
           if (raw.noticeType === "ContractNotice") {
             const badge =
               evaluated.zone === "P1"
@@ -121,6 +124,7 @@ async function runSync(hoursBack = 48) {
             const msg = [
               `<b>${badge} | NOWY PRZETARG</b>`,
               `<b>${escapeHtml(raw.orderObject || "")}</b>`,
+              `Miasto inwestycji: <b>${escapeHtml(invCityLabel)}</b>`,
               `Zamawiający: ${escapeHtml(raw.organizationName || "-")} (${escapeHtml(raw.organizationCity || "-")})`,
               `Dopasowanie: ${escapeHtml(evaluated.matchReason)} | Score: ${evaluated.score}/100`,
               `Termin ofert: ${escapeHtml(deadline)}`,
@@ -197,6 +201,7 @@ async function runSync(hoursBack = 48) {
               const draft = generateOutreachDraft({
                 contractorName: contractor.name,
                 tenderTitle: raw.orderObject || "",
+                investmentCity: evaluated.investmentCity,
                 buyerCity: raw.organizationCity ?? null,
                 matchedCategories: evaluated.matchedCategories,
               });
@@ -243,6 +248,7 @@ async function runSync(hoursBack = 48) {
 
                   await sendTelegramMessage(
                     `🚀 <b>AUTO-WYSŁANO OFERTĘ (${evaluated.zone})</b>\n` +
+                      `Miasto inwestycji: <b>${escapeHtml(invCityLabel)}</b>\n` +
                       `Firma: ${escapeHtml(contractor.name)} (NIP ${nip})\n` +
                       `E-mail: ${escapeHtml(contractor.email)}\n` +
                       `Przetarg: ${escapeHtml(raw.orderObject || "")}\n` +
@@ -263,9 +269,10 @@ async function runSync(hoursBack = 48) {
               const msg = [
                 `<b>${badge}</b>`,
                 `<b>${escapeHtml(raw.orderObject || "")}</b>`,
-                `Zwycięzca: <b>${escapeHtml(contractor.name)}</b>`,
-                `NIP: <code>${nip}</code> | Miasto: ${escapeHtml(contractor.city || "-")}`,
-                `Kwota: ${escapeHtml(priceStr)} | VAT: ${escapeHtml(contractor.vat_status || "-")}`,
+                `Miasto inwestycji: <b>${escapeHtml(invCityLabel)}</b>`,
+                `Zwycięzca: <b>${escapeHtml(contractor.name)}</b> (${escapeHtml(contractor.city || "-")})`,
+                `NIP: <code>${nip}</code> | VAT: ${escapeHtml(contractor.vat_status || "-")}`,
+                `Kwota: ${escapeHtml(priceStr)}`,
                 `Kontakt: ${escapeHtml(contractor.email || "BRAK E-MAIL (uzupełnij w panelu)")}${
                   contractor.phone ? ` | tel. ${escapeHtml(contractor.phone)}` : ""
                 }`,

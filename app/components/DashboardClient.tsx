@@ -10,6 +10,7 @@ interface Tender {
   title: string;
   buyer_name: string | null;
   buyer_city: string | null;
+  investment_city: string | null;
   zone: "P1" | "P2";
   score: number;
   match_reason: string;
@@ -30,6 +31,7 @@ interface Draft {
   tenders?: {
     title: string;
     buyer_city: string | null;
+    investment_city: string | null;
     zone: string;
     awarded_value: number | null;
     source_url: string;
@@ -173,7 +175,6 @@ export default function DashboardClient({
     (t) => zoneFilter === "ALL" || t.zone === zoneFilter
   );
 
-  // Jeśli otwarto link z Telegrama (?draft=...), przenieś ten szkic na samą górę
   const orderedDrafts = highlightedDraftId
     ? [
         ...initialDrafts.filter((d) => d.id === highlightedDraftId),
@@ -283,6 +284,7 @@ export default function DashboardClient({
             const val = getEdit(d);
             const isEditable = d.status === "draft" || d.status === "failed";
             const isHighlighted = d.id === highlightedDraftId;
+            const invCity = d.tenders?.investment_city || d.tenders?.buyer_city;
             return (
               <div
                 key={d.id}
@@ -294,9 +296,12 @@ export default function DashboardClient({
                       {d.tenders?.zone || "P1"}
                     </span>
                     <span className="badge badge-ok">{d.status.toUpperCase()}</span>
+                    {invCity && (
+                      <span className="badge badge-city">📍 Inwestycja: {invCity}</span>
+                    )}
                     <strong>{d.contractors?.name}</strong>{" "}
                     <span className="muted">
-                      (NIP {d.contractors?.nip}, {d.contractors?.city || "-"})
+                      (NIP {d.contractors?.nip}, siedziba: {d.contractors?.city || "-"})
                     </span>
                   </div>
                   {d.tenders?.source_url && (
@@ -379,38 +384,42 @@ export default function DashboardClient({
               </button>
             ))}
           </div>
-          {filteredTenders.map((t) => (
-            <div key={t.id} className="card">
-              <div style={{ marginBottom: 6 }}>
-                <span className={`badge ${t.zone === "P1" ? "badge-p1" : "badge-p2"}`}>
-                  {t.zone}
-                </span>
-                <span className="badge badge-ok">
-                  {t.notice_type === "ContractNotice" ? "NOWY" : "WYNIK"}
-                </span>
-                <span className="muted">
-                  Score {t.score}/100 | {new Date(t.published_at).toLocaleDateString("pl-PL")}
-                </span>
-              </div>
-              <div style={{ fontWeight: 600, marginBottom: 4 }}>{t.title}</div>
-              <div className="muted" style={{ marginBottom: 8 }}>
-                {t.buyer_name} ({t.buyer_city || "-"}) — {t.match_reason}
-                {t.awarded_value
-                  ? ` | Kwota: ${t.awarded_value.toLocaleString("pl-PL")} PLN`
-                  : ""}
-              </div>
-              <div className="controls">
-                <a href={t.source_url} target="_blank" rel="noreferrer">
-                  Ogłoszenie BZP ↗
-                </a>
-                {t.tender_url && (
-                  <a href={t.tender_url} target="_blank" rel="noreferrer">
-                    Postępowanie / SWZ ↗
+          {filteredTenders.map((t) => {
+            const invCity = t.investment_city || t.buyer_city || "-";
+            return (
+              <div key={t.id} className="card">
+                <div style={{ marginBottom: 6 }}>
+                  <span className={`badge ${t.zone === "P1" ? "badge-p1" : "badge-p2"}`}>
+                    {t.zone}
+                  </span>
+                  <span className="badge badge-ok">
+                    {t.notice_type === "ContractNotice" ? "NOWY" : "WYNIK"}
+                  </span>
+                  <span className="badge badge-city">📍 {invCity}</span>
+                  <span className="muted">
+                    Score {t.score}/100 | {new Date(t.published_at).toLocaleDateString("pl-PL")}
+                  </span>
+                </div>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>{t.title}</div>
+                <div className="muted" style={{ marginBottom: 8 }}>
+                  Miasto inwestycji: <strong>{invCity}</strong> | Zamawiający: {t.buyer_name} ({t.buyer_city || "-"}) — {t.match_reason}
+                  {t.awarded_value
+                    ? ` | Kwota: ${t.awarded_value.toLocaleString("pl-PL")} PLN`
+                    : ""}
+                </div>
+                <div className="controls">
+                  <a href={t.source_url} target="_blank" rel="noreferrer">
+                    Ogłoszenie BZP ↗
                   </a>
-                )}
+                  {t.tender_url && (
+                    <a href={t.tender_url} target="_blank" rel="noreferrer">
+                      Postępowanie / SWZ ↗
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

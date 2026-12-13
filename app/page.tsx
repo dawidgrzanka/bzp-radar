@@ -37,7 +37,7 @@ export default async function HomePage({
     supabase
       .from("outreach_drafts")
       .select(
-        "*, tenders(title, buyer_city, zone, awarded_value, source_url), contractors(name, nip, city, phone, website)"
+        "*, tenders(title, buyer_city, investment_city, zone, awarded_value, source_url), contractors(name, nip, city, phone, website)"
       )
       .order("created_at", { ascending: false })
       .limit(50),

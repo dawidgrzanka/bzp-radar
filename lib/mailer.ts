@@ -3,6 +3,7 @@ import nodemailer from "nodemailer";
 export interface DraftInput {
   contractorName: string;
   tenderTitle: string;
+  investmentCity: string | null;
   buyerCity: string | null;
   matchedCategories: string[];
 }
@@ -22,7 +23,8 @@ export function generateOutreachDraft(input: DraftInput): {
       ? input.matchedCategories.join(", ").toLowerCase()
       : "roboty ziemne, brukarstwo, sieci wod-kan i odwodnienie";
 
-  const locationHint = input.buyerCity ? ` (${input.buyerCity})` : "";
+  const targetCity = input.investmentCity || input.buyerCity;
+  const locationHint = targetCity ? ` (${targetCity})` : "";
   const shortTitle =
     input.tenderTitle.length > 90
       ? `${input.tenderTitle.slice(0, 87)}...`
@@ -33,7 +35,9 @@ export function generateOutreachDraft(input: DraftInput): {
   const bodyText = [
     "Dzień dobry,",
     "",
-    `gratulujemy wyboru oferty w postępowaniu: „${input.tenderTitle}”.`,
+    `gratulujemy wyboru oferty w postępowaniu: „${input.tenderTitle}”${
+      targetCity ? ` (lokalizacja inwestycji: ${targetCity})` : ""
+    }.`,
     "",
     `Działamy lokalnie z bazą w miejscowości ${baseCity} (własny sprzęt: minikoparki, zagęszczarki, zgrzewarka elektrooporowa PE, niwelacja laserowa) i chętnie wesprzemy Państwa jako podwykonawca w zakresie: ${scopeList}.`,
     "",

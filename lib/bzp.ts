@@ -3,6 +3,7 @@ import {
   ALL_TARGET_CPV_SET,
   CPV_CATEGORIES,
   normalizePl,
+  P1_CANONICAL_CITIES,
   P1_LOCALITIES,
   SUBCONTRACT_KEYWORDS,
 } from "./config";
@@ -38,6 +39,7 @@ export interface BzpNoticeRaw {
 export interface EvaluatedNotice {
   raw: BzpNoticeRaw;
   zone: "P1" | "P2";
+  investmentCity: string | null;
   cpvCodes: string[];
   matchedCategories: string[];
   matchReason: string;
@@ -98,6 +100,61 @@ function parsePolishMoney(raw: string): number | null {
   return Number.isFinite(val) && val > 0 ? val : null;
 }
 
+function extractInvestmentCity(
+  orderObject: string,
+  cleanHtmlText: string,
+  buyerCity?: string
+): string | null {
+  // 1. Szukamy sekcji miejsca realizacji w HTML (po Sekcji IV, aby pominąć 1.5.2 Miejscowość zamawiającego)
+  const sectionIvIdx = cleanHtmlText.search(/SEKCJA IV|4\.1\.?\)/i);
+  const subjectPart =
+    sectionIvIdx >= 0 ? cleanHtmlText.slice(sectionIvIdx) : cleanHtmlText;
+
+  const explicitPlacePatterns = [
+    /Miejsce realizacji(?: zamówienia)?[:\s]+([^.;\n]{2,70})/i,
+    /Miejscowość[:\s]+([A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż-]+(?:[\s-][A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż-]+)?)/,
+  ];
+
+  for (const pattern of explicitPlacePatterns) {
+    const m = subjectPart.match(pattern);
+    if (m?.[1]) {
+      const candidate = m[1].trim();
+      // Jeśli tekst zawiera jedną ze znanych miejscowości P1, zwróć czystą formę mianownika
+      const normCandidate = normalizePl(candidate);
+      const canonical = P1_CANONICAL_CITIES.find((c) =>
+        c.stems.some((s) => normCandidate.includes(s))
+      );
+      if (canonical) return canonical.label;
+      if (candidate.length >= 2 && candidate.length <= 50) {
+        return candidate;
+      }
+    }
+  }
+
+  // 2. Szukamy w tytule przetargu wzorców typu "w m. X", "w miejscowości X" lub znanych miast P1
+  const titleMatch = orderObject.match(
+    /(?:w m\.|w miejscowości|na terenie miasta|w gminie)\s+([A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż-]+(?:[\s-][A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż-]+)?)/
+  );
+  if (titleMatch?.[1]) {
+    const normTitleCity = normalizePl(titleMatch[1]);
+    const canonical = P1_CANONICAL_CITIES.find((c) =>
+      c.stems.some((s) => normTitleCity.includes(s))
+    );
+    return canonical ? canonical.label : titleMatch[1].trim();
+  }
+
+  // 3. Dopasowanie po słowniku miast Strefy P1 w tytule lub krótkim opisie
+  const normCombined = normalizePl(`${orderObject} ${subjectPart.slice(0, 800)}`);
+  for (const city of P1_CANONICAL_CITIES) {
+    if (city.stems.some((stem) => normCombined.includes(stem))) {
+      return city.label;
+    }
+  }
+
+  // 4. Fallback do miejscowości zamawiającego (gdy przetarg ogłasza konkretna gmina/miasto)
+  return buyerCity?.trim() || null;
+}
+
 export function parseHtmlBody(html?: string | null): {
   cleanText: string;
   awardedValue: number | null;
@@ -143,8 +200,16 @@ export function evaluateNotice(raw: BzpNoticeRaw): EvaluatedNotice | null {
   const cpvMatches = raw.cpvCode?.match(/\b\d{8}\b/g) ?? [];
   const cpvCodes = Array.from(new Set(cpvMatches));
 
+  const { cleanText, awardedValue, excerpt } = parseHtmlBody(raw.htmlBody);
+  const investmentCity = extractInvestmentCity(
+    raw.orderObject || "",
+    cleanText,
+    raw.organizationCity
+  );
+
+  // Sprawdzamy strefę P1 zarówno po siedzibie zamawiającego, jak i po mieście inwestycji
   const geoHaystack = normalizePl(
-    `${raw.organizationCity ?? ""} ${raw.organizationName ?? ""} ${raw.orderObject ?? ""}`
+    `${investmentCity ?? ""} ${raw.organizationCity ?? ""} ${raw.organizationName ?? ""} ${raw.orderObject ?? ""}`
   );
   const isP1 = P1_LOCALITIES.some((loc) => geoHaystack.includes(loc));
 
@@ -162,7 +227,6 @@ export function evaluateNotice(raw: BzpNoticeRaw): EvaluatedNotice | null {
   }
   const hasDirectCpv = cpvCodes.some((c) => ALL_TARGET_CPV_SET.has(c));
 
-  const { cleanText, awardedValue, excerpt } = parseHtmlBody(raw.htmlBody);
   const textHaystack = normalizePl(`${raw.orderObject ?? ""} ${cleanText}`);
 
   const isConstruction = cpvCodes.some((c) => c.startsWith("45"));
@@ -188,6 +252,7 @@ export function evaluateNotice(raw: BzpNoticeRaw): EvaluatedNotice | null {
   return {
     raw,
     zone,
+    investmentCity,
     cpvCodes,
     matchedCategories,
     matchReason,

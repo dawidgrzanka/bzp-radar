@@ -55,6 +55,7 @@ a:hover { text-decoration: underline; }
 .badge-p1 { background: #78350f; color: #fde68a; }
 .badge-p2 { background: #1e3a8a; color: #bfdbfe; }
 .badge-ok { background: #064e3b; color: #a7f3d0; }
+.badge-city { background: #334155; color: #f8fafc; }
 .muted { color: var(--muted); font-size: 13px; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
